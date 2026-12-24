@@ -1,0 +1,943 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neon Chess</title>
+
+<!-- Chess rules library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+:root {
+    --bg: #090d1c;
+    --panel: #141b31;
+    --cyan: #00f5ff;
+    --pink: #ff3cac;
+    --text: #f5f7ff;
+    --light-square: #d9e5f4;
+    --dark-square: #536b91;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    padding: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: radial-gradient(circle at top, #19274b, var(--bg) 70%);
+    color: var(--text);
+    font-family: Arial, sans-serif;
+}
+
+.screen {
+    display: none;
+    width: 100%;
+    max-width: 520px;
+    text-align: center;
+}
+
+.screen.active {
+    display: block;
+}
+
+h1 {
+    margin: 0 0 24px;
+    color: var(--cyan);
+    font-size: clamp(32px, 7vw, 46px);
+    text-shadow: 0 0 18px #00f5ff55;
+}
+
+h2 {
+    margin-top: 0;
+}
+
+p {
+    color: #bdc7df;
+}
+
+button {
+    font: inherit;
+}
+
+.btn {
+    display: block;
+    width: 100%;
+    margin: 12px 0;
+    padding: 14px;
+    border: 1px solid #344363;
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    transition: border-color .2s, transform .2s;
+}
+
+.btn:hover {
+    border-color: var(--cyan);
+    transform: translateY(-1px);
+}
+
+.primary {
+    background: linear-gradient(100deg, #00cdd8, #008cff);
+    border: none;
+    color: #07101e;
+    font-weight: bold;
+}
+
+.back {
+    border: none;
+    background: transparent;
+    color: #b8c7e8;
+}
+
+.panel {
+    padding: 18px;
+    border: 1px solid #293757;
+    border-radius: 18px;
+    background: #10172bea;
+    box-shadow: 0 12px 35px #0005;
+}
+
+.difficulty {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.difficulty .btn {
+    margin: 0;
+}
+
+.difficulty .selected {
+    border-color: var(--cyan);
+    color: var(--cyan);
+}
+
+.game-info {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    margin: 12px 0;
+    text-align: left;
+}
+
+.player-info {
+    padding: 10px 12px;
+    border: 1px solid #293757;
+    border-radius: 10px;
+    background: var(--panel);
+    flex: 1;
+    min-width: 0;
+}
+
+.player-info strong {
+    display: block;
+    margin-top: 5px;
+}
+
+#status {
+    min-height: 24px;
+    margin: 14px 0;
+    font-weight: bold;
+}
+
+/* The board always has eight equal rows and columns. */
+.chessboard {
+    width: 100%;
+    max-width: 480px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    grid-template-rows: repeat(8, minmax(0, 1fr));
+    aspect-ratio: 1 / 1;
+    border: 3px solid #344363;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.square {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 0;
+    font-size: clamp(19px, 6.2vw, 43px);
+    line-height: 1;
+    cursor: pointer;
+    appearance: none;
+    -webkit-appearance: none;
+}
+
+.square.light {
+    background: var(--light-square);
+}
+
+.square.dark {
+    background: var(--dark-square);
+}
+
+.square.selected {
+    box-shadow: inset 0 0 0 4px var(--cyan);
+}
+
+.square.legal::after {
+    content: "";
+    position: absolute;
+    width: 24%;
+    height: 24%;
+    border-radius: 50%;
+    background: #00d9d9a0;
+    pointer-events: none;
+}
+
+.square.capture {
+    box-shadow: inset 0 0 0 4px #ff3c8c;
+}
+
+.square.last-move {
+    background-image: linear-gradient(#00f5ff38, #00f5ff38);
+}
+
+.piece-white {
+    color: #ffffff;
+    text-shadow:
+        1px 1px 1px #111,
+        -1px -1px 1px #111,
+        0 2px 3px #0008;
+}
+
+.piece-black {
+    color: #151a29;
+    text-shadow: 0 1px 1px #ffffff55;
+}
+
+.square:focus-visible {
+    outline: 3px solid var(--pink);
+    outline-offset: -3px;
+    z-index: 2;
+}
+
+.controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.controls .btn {
+    margin: 0;
+    padding: 12px 5px;
+    font-size: 14px;
+}
+
+.setting-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin: 22px 0;
+    text-align: left;
+}
+
+input[type="range"] {
+    width: 100%;
+    accent-color: var(--cyan);
+}
+
+input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--cyan);
+}
+
+@media (max-width: 380px) {
+    body {
+        padding: 8px;
+    }
+
+    .panel {
+        padding: 10px;
+    }
+
+    .square {
+        font-size: 18px;
+    }
+
+    .controls .btn {
+        font-size: 12px;
+    }
+
+    .game-info {
+        font-size: 13px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- HOME -->
+<section id="home" class="screen active">
+    <h1>♟ CHESS</h1>
+    <p>Think ahead. Play smart. Win.</p>
+
+    <button class="btn primary" onclick="showScreen('mode')">
+        LET'S PLAY
+    </button>
+
+    <button class="btn" onclick="showScreen('settings')">
+        SOUND SETTINGS
+    </button>
+</section>
+
+<!-- MODE -->
+<section id="mode" class="screen">
+    <h1>♟ CHESS</h1>
+
+    <div class="panel">
+        <h2>Choose Game Mode</h2>
+
+        <button class="btn primary" onclick="startGame('friend')">
+            PLAY WITH FRIEND
+        </button>
+
+        <button class="btn" onclick="showScreen('difficulty')">
+            PLAY WITH BOT
+        </button>
+
+        <button class="btn back" onclick="showScreen('home')">
+            ← BACK TO HOME
+        </button>
+    </div>
+</section>
+
+<!-- DIFFICULTY -->
+<section id="difficulty" class="screen">
+    <h1>♟ CHESS</h1>
+
+    <div class="panel">
+        <h2>Choose Bot Level</h2>
+
+        <div class="difficulty">
+            <button class="btn selected"
+                onclick="chooseDifficulty('Easy', this)">Easy</button>
+
+            <button class="btn"
+                onclick="chooseDifficulty('Medium', this)">Medium</button>
+
+            <button class="btn"
+                onclick="chooseDifficulty('Hard', this)">Hard</button>
+
+            <button class="btn"
+                onclick="chooseDifficulty('Expert', this)">Expert</button>
+        </div>
+
+        <button class="btn primary" onclick="startGame('bot')">
+            START GAME
+        </button>
+
+        <button class="btn back" onclick="showScreen('mode')">
+            ← BACK
+        </button>
+    </div>
+</section>
+
+<!-- GAME -->
+<section id="game" class="screen">
+    <h1>♟ CHESS</h1>
+
+    <div class="game-info">
+        <div class="player-info">
+            <span>White</span>
+            <strong id="whiteLabel">Player 1</strong>
+        </div>
+
+        <div class="player-info">
+            <span>Black</span>
+            <strong id="blackLabel">Player 2</strong>
+        </div>
+    </div>
+
+    <p id="status" aria-live="polite">White to move</p>
+
+    <div id="board" class="chessboard"
+         role="group" aria-label="Chess board"></div>
+
+    <div class="controls">
+        <button class="btn" onclick="undoMove()">↶ UNDO MOVE</button>
+        <button class="btn" onclick="restartGame()">↻ RESTART</button>
+        <button class="btn" onclick="flipBoard()">⇅ FLIP BOARD</button>
+        <button class="btn" onclick="showScreen('mode')">CHANGE MODE</button>
+    </div>
+
+    <button class="btn back" onclick="showScreen('home')">
+        HOME
+    </button>
+</section>
+
+<!-- SETTINGS -->
+<section id="settings" class="screen">
+    <h1>♟ CHESS</h1>
+
+    <div class="panel">
+        <h2>Sound Settings</h2>
+
+        <div class="setting-row">
+            <label for="soundToggle">Sound effects</label>
+            <input type="checkbox" id="soundToggle" checked>
+        </div>
+
+        <div class="setting-row" style="display:block">
+            <label for="volume">
+                Volume: <span id="volumeValue">50%</span>
+            </label>
+
+            <input type="range" id="volume"
+                   min="0" max="100" value="50">
+        </div>
+
+        <button class="btn primary" onclick="playSound('win')">
+            TEST SOUND
+        </button>
+
+        <button class="btn back" onclick="showScreen('home')">
+            ← BACK TO HOME
+        </button>
+    </div>
+</section>
+
+<script>
+/* Check that the chess rules library loaded. */
+if (typeof Chess === "undefined") {
+    document.body.innerHTML = `
+        <div style="max-width:480px;margin:60px auto;text-align:center;
+                    font-family:Arial;color:white;padding:20px">
+            <h1 style="color:#00f5ff">CHESS</h1>
+            <p>The chess rules library could not load.</p>
+            <p>Please connect to the internet and refresh this page.</p>
+            <button onclick="location.reload()"
+                style="padding:14px;border-radius:10px;cursor:pointer">
+                TRY AGAIN
+            </button>
+        </div>`;
+    throw new Error("Chess library not loaded");
+}
+
+const chess = new Chess();
+const boardElement = document.getElementById("board");
+const screens = document.querySelectorAll(".screen");
+
+const unicodePieces = {
+    w: { k: "♔", q: "♕", r: "♖", b: "♗", n: "♘", p: "♙" },
+    b: { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" }
+};
+
+let gameMode = "friend";
+let difficulty = "Easy";
+let selectedSquare = null;
+let legalTargets = [];
+let flipped = false;
+let botThinking = false;
+let botTimer = null;
+let lastMove = null;
+
+let audioContext = null;
+
+function showScreen(id) {
+    screens.forEach(screen => screen.classList.remove("active"));
+    document.getElementById(id).classList.add("active");
+    playSound("click");
+}
+
+function chooseDifficulty(level, button) {
+    difficulty = level;
+
+    document.querySelectorAll(".difficulty .btn").forEach(btn => {
+        btn.classList.remove("selected");
+    });
+
+    button.classList.add("selected");
+    playSound("click");
+}
+
+function startGame(mode) {
+    gameMode = mode;
+
+    document.getElementById("whiteLabel").textContent =
+        "Player 1";
+
+    document.getElementById("blackLabel").textContent =
+        mode === "bot" ? "Computer (" + difficulty + ")" : "Player 2";
+
+    showScreen("game");
+    restartGame();
+}
+
+function restartGame() {
+    clearTimeout(botTimer);
+    chess.reset();
+
+    selectedSquare = null;
+    legalTargets = [];
+    botThinking = false;
+    lastMove = null;
+
+    renderBoard();
+    updateStatus();
+    playSound("click");
+}
+
+function flipBoard() {
+    flipped = !flipped;
+    renderBoard();
+    playSound("click");
+}
+
+function renderBoard() {
+    boardElement.innerHTML = "";
+
+    const files = flipped
+        ? ["h", "g", "f", "e", "d", "c", "b", "a"]
+        : ["a", "b", "c", "d", "e", "f", "g", "h"];
+
+    const ranks = flipped
+        ? [1, 2, 3, 4, 5, 6, 7, 8]
+        : [8, 7, 6, 5, 4, 3, 2, 1];
+
+    for (const rank of ranks) {
+        for (const file of files) {
+            const squareName = file + rank;
+            const piece = chess.get(squareName);
+            const square = document.createElement("button");
+
+            square.type = "button";
+            square.className = "square";
+
+            const fileIndex = file.charCodeAt(0) - 97;
+            const isLight = (fileIndex + rank) % 2 === 0;
+
+            square.classList.add(isLight ? "light" : "dark");
+
+            if (selectedSquare === squareName) {
+                square.classList.add("selected");
+            }
+
+            if (legalTargets.includes(squareName)) {
+                const targetPiece = chess.get(squareName);
+
+                if (targetPiece) {
+                    square.classList.add("capture");
+                } else {
+                    square.classList.add("legal");
+                }
+            }
+
+            if (
+                lastMove &&
+                (lastMove.from === squareName || lastMove.to === squareName)
+            ) {
+                square.classList.add("last-move");
+            }
+
+            if (piece) {
+                square.textContent = unicodePieces[piece.color][piece.type];
+                square.classList.add(
+                    piece.color === "w" ? "piece-white" : "piece-black"
+                );
+                square.setAttribute(
+                    "aria-label",
+                    piece.color === "w" ? "White " + piece.type : "Black " + piece.type
+                );
+            } else {
+                square.setAttribute("aria-label", squareName);
+            }
+
+            square.addEventListener("click", () => handleSquareClick(squareName));
+
+            boardElement.appendChild(square);
+        }
+    }
+}
+
+function handleSquareClick(squareName) {
+    if (chess.game_over() || botThinking) return;
+
+    if (gameMode === "bot" && chess.turn() === "b") return;
+
+    const piece = chess.get(squareName);
+
+    if (selectedSquare && legalTargets.includes(squareName)) {
+        makeMove(selectedSquare, squareName);
+        return;
+    }
+
+    if (piece && piece.color === chess.turn()) {
+        selectedSquare = squareName;
+
+        legalTargets = chess.moves({
+            square: squareName,
+            verbose: true
+        }).map(move => move.to);
+
+        renderBoard();
+        playSound("click");
+        return;
+    }
+
+    selectedSquare = null;
+    legalTargets = [];
+    renderBoard();
+}
+
+function makeMove(from, to, promotion = "q") {
+    let move;
+
+    try {
+        move = chess.move({
+            from: from,
+            to: to,
+            promotion: promotion
+        });
+    } catch (error) {
+        move = null;
+    }
+
+    if (!move) {
+        selectedSquare = null;
+        legalTargets = [];
+        renderBoard();
+        return false;
+    }
+
+    lastMove = { from: move.from, to: move.to };
+    selectedSquare = null;
+    legalTargets = [];
+
+    renderBoard();
+    playSound("move");
+    updateStatus();
+
+    if (chess.game_over()) {
+        handleGameOver();
+        return true;
+    }
+
+    if (gameMode === "bot" && chess.turn() === "b") {
+        botThinking = true;
+        updateStatus("Computer is thinking...");
+        botTimer = setTimeout(botMove, 350);
+    }
+
+    return true;
+}
+
+function updateStatus(message) {
+    const status = document.getElementById("status");
+
+    if (message) {
+        status.textContent = message;
+        return;
+    }
+
+    if (chess.game_over()) {
+        status.textContent = "Game over";
+        return;
+    }
+
+    let text = chess.turn() === "w" ? "White to move" : "Black to move";
+
+    if (chess.in_check()) {
+        text += " — CHECK!";
+    }
+
+    if (gameMode === "bot" && chess.turn() === "b") {
+        text = "Computer is thinking...";
+    }
+
+    status.textContent = text;
+}
+
+function handleGameOver() {
+    botThinking = false;
+
+    if (chess.in_checkmate()) {
+        const winner = chess.turn() === "w" ? "Black" : "White";
+        document.getElementById("status").textContent =
+            winner + " wins by checkmate! 🏆";
+        playSound("win");
+    } else if (chess.in_draw()) {
+        document.getElementById("status").textContent =
+            "Draw! The game is over.";
+        playSound("draw");
+    } else if (chess.in_stalemate()) {
+        document.getElementById("status").textContent =
+            "Draw by stalemate!";
+        playSound("draw");
+    } else {
+        document.getElementById("status").textContent = "Game over";
+    }
+}
+
+/* Undo the player's move and, in bot mode, the bot's last move too. */
+function undoMove() {
+    clearTimeout(botTimer);
+    botThinking = false;
+
+    if (chess.history().length === 0) return;
+
+    chess.undo();
+
+    if (gameMode === "bot" && chess.history().length > 0) {
+        if (chess.turn() === "b") {
+            chess.undo();
+        }
+    }
+
+    const history = chess.history({ verbose: true });
+    lastMove = history.length
+        ? {
+            from: history[history.length - 1].from,
+            to: history[history.length - 1].to
+        }
+        : null;
+
+    selectedSquare = null;
+    legalTargets = [];
+
+    renderBoard();
+    updateStatus();
+    playSound("click");
+}
+
+/* Basic material evaluation for the computer. */
+const pieceValues = {
+    p: 100,
+    n: 320,
+    b: 330,
+    r: 500,
+    q: 900,
+    k: 20000
+};
+
+function evaluateBoard() {
+    const position = chess.board();
+    let score = 0;
+
+    for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+            const piece = position[r][c];
+            if (!piece) continue;
+
+            let value = pieceValues[piece.type];
+
+            // Small centre-control bonus.
+            const centreBonus =
+                Math.max(0, 3.5 - Math.abs(3.5 - r)) * 4 +
+                Math.max(0, 3.5 - Math.abs(3.5 - c)) * 4;
+
+            if (piece.type !== "k") value += centreBonus;
+
+            score += piece.color === "b" ? value : -value;
+        }
+    }
+
+    return score;
+}
+
+function minimax(depth, alpha, beta, maximizing) {
+    if (chess.game_over() || depth === 0) {
+        if (chess.in_checkmate()) {
+            return chess.turn() === "b" ? -100000 - depth : 100000 + depth;
+        }
+
+        return evaluateBoard();
+    }
+
+    const moves = chess.moves({ verbose: true });
+
+    // Try stronger-looking moves first to improve pruning.
+    moves.sort((a, b) => {
+        const aCapture = a.captured ? pieceValues[a.captured] : 0;
+        const bCapture = b.captured ? pieceValues[b.captured] : 0;
+        return bCapture - aCapture;
+    });
+
+    if (maximizing) {
+        let best = -Infinity;
+
+        for (const move of moves) {
+            chess.move(move);
+            const score = minimax(depth - 1, alpha, beta, false);
+            chess.undo();
+
+            best = Math.max(best, score);
+            alpha = Math.max(alpha, best);
+
+            if (beta <= alpha) break;
+        }
+
+        return best;
+    } else {
+        let best = Infinity;
+
+        for (const move of moves) {
+            chess.move(move);
+            const score = minimax(depth - 1, alpha, beta, true);
+            chess.undo();
+
+            best = Math.min(best, score);
+            beta = Math.min(beta, best);
+
+            if (beta <= alpha) break;
+        }
+
+        return best;
+    }
+}
+
+function botMove() {
+    if (gameMode !== "bot" || chess.game_over() || chess.turn() !== "b") {
+        botThinking = false;
+        return;
+    }
+
+    const moves = chess.moves({ verbose: true });
+
+    if (moves.length === 0) {
+        botThinking = false;
+        updateStatus();
+        return;
+    }
+
+    let chosenMove;
+
+    if (difficulty === "Easy") {
+        chosenMove = moves[Math.floor(Math.random() * moves.length)];
+    } else if (difficulty === "Medium") {
+        chosenMove = chooseScoredMove(moves, 1);
+    } else if (difficulty === "Hard") {
+        chosenMove = chooseBestSearchMove(moves, 2);
+    } else {
+        chosenMove = chooseBestSearchMove(moves, 3);
+    }
+
+    botThinking = false;
+
+    if (chosenMove) {
+        makeMove(chosenMove.from, chosenMove.to, chosenMove.promotion || "q");
+    }
+}
+
+function chooseScoredMove(moves, depth) {
+    let bestScore = -Infinity;
+    let candidates = [];
+
+    for (const move of moves) {
+        chess.move(move);
+        const score = minimax(depth, -Infinity, Infinity, false);
+        chess.undo();
+
+        if (score > bestScore) {
+            bestScore = score;
+            candidates = [move];
+        } else if (score === bestScore) {
+            candidates.push(move);
+        }
+    }
+
+    return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function chooseBestSearchMove(moves, depth) {
+    let bestScore = -Infinity;
+    let bestMoves = [];
+
+    for (const move of moves) {
+        chess.move(move);
+        const score = minimax(depth - 1, -Infinity, Infinity, false);
+        chess.undo();
+
+        if (score > bestScore) {
+            bestScore = score;
+            bestMoves = [move];
+        } else if (score === bestScore) {
+            bestMoves.push(move);
+        }
+    }
+
+    return bestMoves[Math.floor(Math.random() * bestMoves.length)];
+}
+
+/* Sound settings */
+const soundToggle = document.getElementById("soundToggle");
+const volumeSlider = document.getElementById("volume");
+
+volumeSlider.addEventListener("input", () => {
+    document.getElementById("volumeValue").textContent =
+        volumeSlider.value + "%";
+});
+
+function playSound(type) {
+    if (!soundToggle.checked || Number(volumeSlider.value) === 0) return;
+
+    try {
+        audioContext = audioContext ||
+            new (window.AudioContext || window.webkitAudioContext)();
+
+        if (audioContext.state === "suspended") {
+            audioContext.resume();
+        }
+
+        const notes = {
+            click: [440, 0.05],
+            move: [580, 0.08],
+            win: [780, 0.22],
+            draw: [320, 0.18]
+        };
+
+        const [frequency, duration] = notes[type] || notes.click;
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+
+        oscillator.type = "sine";
+        oscillator.frequency.setValueAtTime(
+            frequency, audioContext.currentTime
+        );
+
+        const volume = Number(volumeSlider.value) / 100 * 0.12;
+
+        gain.gain.setValueAtTime(volume, audioContext.currentTime);
+        gain.gain.exponentialRampToValueAtTime(
+            0.001, audioContext.currentTime + duration
+        );
+
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+
+        oscillator.start();
+        oscillator.stop(audioContext.currentTime + duration);
+    } catch (error) {
+        // Chess remains playable if audio is unavailable.
+    }
+}
+
+renderBoard();
+</script>
+
+</body>
+</html>
